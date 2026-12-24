@@ -29,14 +29,14 @@ function operand(text, line) {
   const value = text.trim().toUpperCase();
   if (REGISTERS.includes(value)) return { kind: 'reg', name: value };
   if (value.startsWith('[') && value.endsWith(']')) {
-    const expression = value.slice(1, -1).replace(/\s+/g, '');
+    const expression = value.slice(1, -1).trim();
     const terms = expression.match(/[+-]?[^+-]+/g) ?? [];
     if (!terms.length || terms.join('') !== expression) fail(line, '无效的内存地址');
     let displacement = 0;
     const regs = [];
     for (const term of terms) {
       const sign = term[0] === '-' ? -1 : 1;
-      const raw = /^[+-]/.test(term) ? term.slice(1) : term;
+      const raw = term.replace(/^[+-]/, '').trim();
       if (['BX', 'BP', 'SI', 'DI'].includes(raw)) {
         if (sign < 0 || regs.includes(raw)) fail(line, '地址寄存器不能重复或相减');
         regs.push(raw);
@@ -46,9 +46,9 @@ function operand(text, line) {
         displacement += sign * n;
       }
     }
-    const legal = ['', 'BX', 'BP', 'SI', 'DI', 'BX+SI', 'BX+DI', 'BP+SI', 'BP+DI'];
-    const ordered = ['BX', 'BP', 'SI', 'DI'].filter(r => regs.includes(r)).join('+');
-    if (!legal.includes(ordered) || displacement < -32768 || displacement > 65535) fail(line, '不支持的 8086 有效地址组合');
+    const twoBases = regs.includes('BX') && regs.includes('BP');
+    const twoIndexes = regs.includes('SI') && regs.includes('DI');
+    if (twoBases || twoIndexes || displacement < -32768 || displacement > 65535) fail(line, '不支持的 8086 有效地址组合');
     return { kind: 'mem', regs, displacement };
   }
   const n = literal(value);
