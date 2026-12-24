@@ -50,6 +50,12 @@ test('BP defaults to SS, other effective addresses to DS, offset wraps', () => {
   assert.equal(physical(0xffff, 0xffff), 0x0ffef);
   assert.equal(exec('MOV BX, 65535\nMOV [BX+1], 42\nMOV AX, [0]').regs.AX, 42);
 });
+test('address terms allow spaces around signs but never inside a register or number', () => {
+  assert.equal(exec('MOV BX, 4\nMOV [ SI + BX - 2 ], 42\nMOV AX, [ 2 ]').regs.AX, 42);
+  for (const expr of ['B X', 'BX + 1 2', '0 x10', 'BX + SI + 2 Ah', 'DI+SI', 'BP+BX']) {
+    assert.throws(() => compile('MOV AX, [' + expr + ']'), /第 1 行/, expr);
+  }
+});
 test('original 8086 PUSH SP stores decremented SP and POP SP writes popped value', () => {
   assert.equal(exec('PUSH SP\nPOP AX').regs.AX, 0xfffc);
   assert.equal(exec('MOV AX, 100\nPUSH AX\nPOP SP').regs.SP, 100);
